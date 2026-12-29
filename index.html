@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>Otobüs İzmir Simülatör</title>
+  <style>
+    :root { --bg:#0b1220; --panel:rgba(15,23,42,.82); --line:rgba(255,255,255,.16); --accent:#22c55e; --blue:#2563eb; --amber:#f59e0b; }
+    * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; }
+    html,body { margin:0; height:100%; background:var(--bg); color:#f8fafc; font-family:system-ui,-apple-system,sans-serif; overflow:hidden; }
+    .screen { display:none; height:100%; width:100%; padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+    .active { display:flex; flex-direction:column; }
+    .top { display:flex; justify-content:space-between; align-items:center; padding:10px 14px; gap:8px; }
+    .pill { background:var(--panel); border:1px solid var(--line); border-radius:999px; padding:8px 14px; font-weight:700; font-size:14px; }
+    .menu-grid { flex:1; display:grid; grid-template-columns:1.25fr 1fr; gap:12px; padding:0 14px 10px; min-height:0; }
+    .card { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:14px; display:flex; flex-direction:column; justify-content:space-between; }
+    .banner { flex:1; border-radius:12px; background:linear-gradient(180deg,#38bdf8 0%,#bae6fd 52%,#334155 53%,#0f172a 100%); display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; padding:12px; color:#0f172a; font-weight:900; }
+    .bus-badge { margin-top:10px; background:#fff; border-bottom:8px solid var(--blue); border-radius:12px; padding:10px 16px; box-shadow:0 10px 25px rgba(0,0,0,.35); }
+    .row { display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid rgba(255,255,255,.08); font-size:14px; }
+    .tabs { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; padding:0 14px 12px; }
+    .btn { border:1px solid var(--line); background:var(--panel); color:#fff; border-radius:12px; padding:11px 8px; font-weight:700; font-size:13px; touch-action:manipulation; }
+    .btn.primary { background:var(--accent); color:#052e16; border:none; }
+    .btn.on { outline:2px solid #38bdf8; }
+    .hud { flex:1; display:grid; grid-template-columns:110px 1fr 135px; gap:8px; padding:0 12px 12px; min-height:0; }
+    .col { display:flex; flex-direction:column; justify-content:space-between; gap:8px; }
+    .cockpit { background:linear-gradient(180deg,#7dd3fc 0%,#e2e8f0 42%,#1e293b 43%,#090d16 100%); border:1px solid var(--line); border-radius:16px; padding:12px; display:flex; flex-direction:column; justify-content:space-between; position:relative; }
+    .dash { display:grid; grid-template-columns:1fr 1.2fr 1fr; gap:8px; background:rgba(2,6,23,.92); border:1px solid var(--line); border-radius:14px; padding:10px; align-items:center; text-align:center; }
+    .speed { font-size:28px; font-weight:900; color:#38bdf8; }
+    .meter { height:10px; background:#1e293b; border-radius:999px; overflow:hidden; margin-top:6px; }
+    .meter > i { display:block; height:100%; width:0%; background:var(--accent); transition:width .15s; }
+    .gear-box { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; }
+    .toast { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); background:rgba(2,6,23,.92); border:1px solid var(--line); padding:8px 14px; border-radius:999px; font-size:13px; opacity:0; pointer-events:none; transition:opacity .2s; }
+    .toast.show { opacity:1; }
+  </style>
+</head>
+<body>
+  <section id="menu" class="screen active">
+    <div class="top">
+      <div class="pill">OTOBÜS İZMİR SİMÜLATÖR</div>
+      <div class="pill" id="balanceMenu">50.000 ₺</div>
+    </div>
+    <div class="menu-grid">
+      <div class="card">
+        <div class="banner">
+          <div style="font-size:18px;">102 Tınaztepe – Üniversite</div>
+          <div class="bus-badge">EGEHAT CONECTO • 35 EGE 102</div>
+        </div>
+      </div>
+      <div class="card">
+        <div>
+          <div class="row"><span>Renk</span><strong>Beyaz – Mavi</strong></div>
+          <div class="row"><span>Kapı</span><strong>İki Kapılı</strong></div>
+          <div class="row"><span>Vites</span><strong>Otomatik</strong></div>
+          <div class="row"><span>Hat Ücreti</span><strong>25 ₺</strong></div>
+        </div>
+        <button class="btn primary" style="margin-top:10px;padding:14px;font-size:15px;" onclick="startDrive()">▶ SEFERE BAŞLA</button>
+      </div>
+    </div>
+    <div class="tabs">
+      <button class="btn on" onclick="notify('Yeni Sefer seçili')">Yeni Sefer</button>
+      <button class="btn" onclick="notify('Garaj: EGEHAT Conecto')">Garaj</button>
+      <button class="btn" onclick="notify('Sefer: 0 • Yolcu: 0')">İstatistik</button>
+      <button class="btn" onclick="notify('Başarımlar yakında')">Başarım</button>
+      <button class="btn" onclick="notify('Mağaza yakında')">Mağaza</button>
+    </div>
+  </section>
+
+  <section id="drive" class="screen">
+    <div class="top">
+      <div class="pill" id="stopInfo">102 • Tınaztepe Durağı</div>
+      <div class="pill" id="paxInfo">Yolcu: 0/100</div>
+      <button class="btn" onclick="backMenu()">Menü</button>
+    </div>
+    <div class="hud">
+      <div class="col">
+        <button class="btn" id="sigL" onclick="toggleSig('L')">◀ Sinyal</button>
+        <button class="btn" id="sigR" onclick="toggleSig('R')">Sinyal ▶</button>
+        <button class="btn" onclick="notify('Düt! Korna çalındı')">Korna</button>
+        <button class="btn" id="doorBtn" onclick="toggleDoor()">Kapı: Kapalı</button>
+      </div>
+      <div class="cockpit">
+        <div style="background:rgba(2,6,23,.78);color:#fff;padding:8px 12px;border-radius:12px;font-size:13px;">
+          <strong id="boardStatus">Durakta beklemede</strong>
+          <div class="meter"><i id="boardBar"></i></div>
+        </div>
+        <div class="dash">
+          <div>
+            <div style="font-size:11px;opacity:.75;">RETARDER</div>
+            <div id="retVal" style="font-size:20px;font-weight:900;color:var(--amber);">0</div>
+            <div style="display:flex;gap:4px;justify-content:center;margin-top:4px;">
+              <button class="btn" style="padding:4px 10px;" onclick="setRet(-1)">-</button>
+              <button class="btn" style="padding:4px 10px;" onclick="setRet(1)">+</button>
+            </div>
+          </div>
+          <div>
+            <div class="speed" id="spdVal">0</div>
+            <div style="font-size:11px;opacity:.75;">km/h</div>
+            <div class="gear-box" style="margin-top:6px;">
+              <button class="btn" id="gR" onclick="setGear('R')">R</button>
+              <button class="btn" id="gN" onclick="setGear('N')">N</button>
+              <button class="btn on" id="gD" onclick="setGear('D')">D</button>
+            </div>
+          </div>
+          <div>
+            <div style="font-size:11px;opacity:.75;">BAKİYE</div>
+            <div id="balanceHud" style="font-size:16px;font-weight:800;">50.000 ₺</div>
+            <button class="btn" style="margin-top:6px;width:100%;" onclick="boardPassengers()">Yolcu Al</button>
+          </div>
+        </div>
+      </div>
+      <div class="col">
+        <button class="btn" style="flex:1;background:#16a34a;border:none;" onpointerdown="hold('gas',true)" onpointerup="hold('gas',false)" onpointercancel="hold('gas',false)">GAZ</button>
+        <button class="btn" style="flex:1;background:#dc2626;border:none;" onpointerdown="hold('brk',true)" onpointerup="hold('brk',false)" onpointercancel="hold('brk',false)">FREN</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="toast" id="toast"></div>
+  <script>
+    const S = { balance:50000, pax:0, speed:0, gear:'D', ret:0, door:false, sig:null, gas:false, brk:false, boarding:false };
+    const fmt = n => n.toLocaleString('tr-TR') + ' ₺';
+    function notify(msg){ const t=toast; t.textContent=msg; t.classList.add('show'); clearTimeout(notify._t); notify._t=setTimeout(()=>t.classList.remove('show'),1500); }
+    function sync(){
+      balanceMenu.textContent = balanceHud.textContent = fmt(S.balance);
+      paxInfo.textContent = `Yolcu: ${S.pax}/100`;
+      spdVal.textContent = Math.round(S.speed);
+      retVal.textContent = S.ret;
+      doorBtn.textContent = S.door ? 'Kapı: Açık' : 'Kapı: Kapalı';
+      ['R','N','D'].forEach(g => document.getElementById('g'+g).classList.toggle('on', S.gear===g));
+      sigL.classList.toggle('on', S.sig==='L');
+      sigR.classList.toggle('on', S.sig==='R');
+    }
+    function startDrive(){ menu.classList.remove('active'); drive.classList.add('active'); sync(); }
+    function backMenu(){ drive.classList.remove('active'); menu.classList.add('active'); sync(); }
+    function setGear(g){ S.gear=g; sync(); }
+    function setRet(d){ S.ret=Math.max(0,Math.min(5,S.ret+d)); sync(); }
+    function toggleDoor(){ if(S.speed>2) return notify('Önce otobüsü durdur!'); S.door=!S.door; sync(); }
+    function toggleSig(side){ S.sig = S.sig===side ? null : side; sync(); }
+    function hold(k,v){ S[k]=v; }
+    function boardPassengers(){
+      if(!S.door || S.speed>1) return notify('Kapıyı açıp durakta bekle!');
+      if(S.boarding) return;
+      S.boarding=true; boardStatus.textContent='Yolcu alınıyor...';
+      let p=0; const iv=setInterval(()=>{
+        p+=20; boardBar.style.width=p+'%';
+        if(p>=100){ clearInterval(iv); const add=Math.min(100-S.pax, Math.floor(Math.random()*8)+4); S.pax+=add; S.balance+=add*25; S.boarding=false; boardStatus.textContent=`${add} yolcu bindi (İzmirim Kart)`; setTimeout(()=>boardBar.style.width='0%',600); sync(); }
+      },220);
+    }
+    setInterval(()=>{
+      const retBrake = S.gear==='D' ? S.ret*1.4 : 0;
+      if(S.door){ S.speed=0; }
+      else if(S.gas && S.gear!=='N'){ S.speed = Math.min(85, S.speed + (S.gear==='R'?1.2:2.1)); }
+      else { S.speed = Math.max(0, S.speed - (S.brk?4.5:0.4+retBrake)); }
+      spdVal.textContent = Math.round(S.speed);
+    }, 100);
+    sync();
+  </script>
+</body>
+</html>
